@@ -274,7 +274,21 @@ export function OptimizedResumeView({
             </div>
           )}
 
-          {result.kind === 'file' && result.base64Data ? (
+          {result.kind === 'pending' ? (
+            <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-6">
+              <p className="font-display text-base font-semibold text-slate-900">
+                Submitted to Workflow ({result.content})
+              </p>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">
+                Your name and uploaded files (<span className="font-medium text-slate-800">{result.resumeFileName}</span> and{' '}
+                <span className="font-medium text-slate-800">{result.jobDescriptionFileName}</span>) were delivered to the webhook, and the workflow responded immediately with{' '}
+                <span className="font-mono text-xs text-slate-800">"{result.content}"</span>.
+              </p>
+              <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
+                To display the completed resume directly on this page, configure your n8n Webhook node to respond using a <span className="font-medium text-slate-800">Respond to Webhook</span> node with the generated resume text, JSON, or file.
+              </p>
+            </div>
+          ) : result.kind === 'file' && result.base64Data ? (
             <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-6 text-center">
               <p className="font-display text-base font-semibold text-slate-900">
                 {result.fileName || 'Optimized Resume Document'}

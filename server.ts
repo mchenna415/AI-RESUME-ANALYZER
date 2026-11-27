@@ -13,7 +13,7 @@ const DEFAULT_WEBHOOK_URL =
   'https://chenna15.app.n8n.cloud/webhook/d0d37718-3925-43a7-8060-76561f20b728';
 
 const MAX_FILE_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB per file
-const WEBHOOK_TIMEOUT_MS = 120_000; // 2 minutes for AI workflow execution
+const WEBHOOK_TIMEOUT_MS = 240_000; // 4 minutes (safely below proxy 300s read timeout)
 
 const RESUME_ALLOWED_EXTS = new Set(['.pdf', '.docx']);
 const JOB_DESC_ALLOWED_EXTS = new Set(['.pdf', '.docx', '.txt']);
@@ -349,14 +349,34 @@ async function createServer() {
         }
 
         if (!webhookResponse.ok) {
-          const errorBody = await webhookResponse.text().catch(() => '');
+          const rawErrText = await webhookResponse.text().catch(() => '');
           console.error(
             `Webhook responded with status ${webhookResponse.status}:`,
-            errorBody.slice(0, 400)
+            rawErrText.slice(0, 500)
           );
-          res.status(502).json({
-            error:
-              'The resume optimization service returned an error. Please try again in a moment.',
+
+          let webhookDetail = '';
+          try {
+            const parsedErr: unknown = JSON.parse(rawErrText);
+            if (parsedErr && typeof parsedErr === 'object') {
+              const rec = parsedErr as Record<string, unknown>;
+              const msg = rec.message ?? rec.error ?? rec.detail;
+              if (typeof msg === 'string' && msg.trim()) {
+                webhookDetail = msg.trim().slice(0, 220);
+              }
+            }
+          } catch {
+            const plain = rawErrText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+            if (plain) {
+              webhookDetail = plain.slice(0, 220);
+            }
+          }
+
+          // Use 422 instead of 502 so the reverse proxy does not intercept 502 with an HTML warmup page
+          res.status(422).json({
+            error: webhookDetail
+              ? `Webhook returned HTTP ${webhookResponse.status}: ${webhookDetail}`
+              : `The resume optimization webhook returned HTTP ${webhookResponse.status}. Please check that the workflow is active and try again.`,
           });
           return;
         }
@@ -431,13 +451,17 @@ async function createServer() {
           }
         }
 
-        if (!extractedContent && !downloadUrl) {
+        const normalizedTrimmed = extractedContent.trim();
+        const isAsyncWorkflowStarted =
+          /^workflow was started\.?$/i.test(normalizedTrimmed);
+
+        if (!normalizedTrimmed && !downloadUrl) {
           extractedContent =
             'Your resume optimization request was processed successfully by the workflow, but no formatted text body was returned in the webhook response.';
         }
 
         res.json({
-          kind: 'text',
+          kind: isAsyncWorkflowStarted ? 'pending' : 'text',
           candidateName: fullName,
           resumeFileName: resumeFile.originalname,
           jobDescriptionFileName: jobDescFile.originalname,
@@ -447,7 +471,8 @@ async function createServer() {
         });
       } catch (err: unknown) {
         if (err instanceof Error && err.name === 'AbortError') {
-          res.status(504).json({
+          // Use 408 instead of 504 so the reverse proxy does not intercept 504 with an HTML warmup page
+          res.status(408).json({
             error:
               'Resume optimization timed out while waiting for the workflow response. Please try again.',
           });

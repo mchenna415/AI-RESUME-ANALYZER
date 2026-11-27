@@ -100,21 +100,50 @@ export default function App() {
         body: formData,
       });
 
-      const payload: unknown = await response.json().catch(() => null);
+      const responseContentType = (
+        response.headers.get('content-type') ?? ''
+      ).toLowerCase();
+
+      let payload: unknown = null;
+      let rawText = '';
+
+      if (responseContentType.includes('application/json')) {
+        payload = await response.json().catch(() => null);
+      } else {
+        rawText = await response.text().catch(() => '');
+        try {
+          payload = JSON.parse(rawText);
+        } catch {
+          payload = null;
+        }
+      }
 
       if (!response.ok) {
-        const errorMessage =
+        const apiError =
           payload &&
           typeof payload === 'object' &&
           'error' in payload &&
           typeof (payload as ApiErrorResponse).error === 'string'
             ? (payload as ApiErrorResponse).error
-            : 'Unable to optimize your resume right now. Please try again.';
-        throw new Error(errorMessage);
+            : '';
+
+        if (apiError) {
+          throw new Error(apiError);
+        }
+
+        if (response.status === 502 || response.status === 503 || response.status === 504) {
+          throw new Error(
+            `The server was temporarily unavailable (HTTP ${response.status}). Please click Generate My Optimized Resume again.`
+          );
+        }
+
+        throw new Error(
+          `Request failed (HTTP ${response.status}). Please verify your files and try again.`
+        );
       }
 
       if (!payload || typeof payload !== 'object') {
-        throw new Error('Received an unexpected response from the server.');
+        throw new Error('Received an unexpected response format from the server.');
       }
 
       setResult(payload as OptimizedResumeResult);

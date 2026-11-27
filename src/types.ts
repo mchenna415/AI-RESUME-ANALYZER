@@ -1,5 +1,5 @@
 export interface OptimizedResumeResult {
-  kind: 'text' | 'file';
+  kind: 'text' | 'file' | 'pending';
   candidateName: string;
   resumeFileName: string;
   jobDescriptionFileName: string;

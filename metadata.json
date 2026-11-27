@@ -1,0 +1,6 @@
+{
+  "name": "AI Resume Optimizer",
+  "description": "Upload your resume and job description to generate a tailored, job-targeted resume.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

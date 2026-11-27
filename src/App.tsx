@@ -95,7 +95,8 @@ export default function App() {
       formData.append('resume', resumeFile);
       formData.append('jobDescription', jobDescFile);
 
-      const response = await fetch('/api/optimize-resume', {
+      const endpointUrl = new URL('api/optimize-resume', document.baseURI).toString();
+      const response = await fetch(endpointUrl, {
         method: 'POST',
         body: formData,
       });
@@ -129,6 +130,12 @@ export default function App() {
 
         if (apiError) {
           throw new Error(apiError);
+        }
+
+        if (response.status === 404) {
+          throw new Error(
+            'The resume processing endpoint (/api/optimize-resume) returned 404. Please refresh or reopen the Development App URL where the backend server is active.'
+          );
         }
 
         if (response.status === 502 || response.status === 503 || response.status === 504) {

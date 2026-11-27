@@ -490,21 +490,25 @@ async function createServer() {
     }
   );
 
-  if (process.env.NODE_ENV !== 'production') {
+  const distDir = path.resolve(__dirname, 'dist');
+  const isProdMode =
+    process.env.NODE_ENV === 'production' ||
+    ((process.env.npm_lifecycle_event === 'start' ||
+      process.env.npm_lifecycle_event === 'preview') &&
+      fs.existsSync(distDir));
+
+  if (!isProdMode) {
     const {createServer: createViteServer} = await import('vite');
     const vite = await createViteServer({
       server: {middlewareMode: true},
       appType: 'spa',
     });
     app.use(vite.middlewares);
-  } else {
-    const distDir = path.resolve(__dirname, 'dist');
-    if (fs.existsSync(distDir)) {
-      app.use(express.static(distDir));
-      app.get('*', (_req: Request, res: Response) => {
-        res.sendFile(path.join(distDir, 'index.html'));
-      });
-    }
+  } else if (fs.existsSync(distDir)) {
+    app.use(express.static(distDir));
+    app.get('*', (_req: Request, res: Response) => {
+      res.sendFile(path.join(distDir, 'index.html'));
+    });
   }
 
   const port = Number(process.env.PORT) || 3000;
